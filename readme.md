@@ -76,6 +76,3 @@ If you prefer compiling manually without the `.bundle` installer:
 
 Default grid prompt: `Sections per column <7>:` (supports split-sheet fallback via `First Print_Area number <1>:` with `INSUNITS`-scaled `5.5` gap).
 
----
-
-
