@@ -3,7 +3,7 @@
 
 AutoCAD & Excel automation tool that generates 1:1 mm cable tray cross-sections paired with live-linked Excel `DataLink` tables, invisible `XDATA` in-place updates, and a one-click Autodesk `.bundle` installer for **AutoCAD 2024 and earlier** (`.NET 4.8`) and **AutoCAD 2025+** (`.NET 8`).
 
-> **Status:** `v1.0.0-alpha` (Locked Checkpoint)
+> **Status:** `v1.0.0-alpha`
 
 ---
 
