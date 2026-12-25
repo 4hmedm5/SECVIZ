@@ -78,11 +78,4 @@ Default grid prompt: `Sections per column <7>:` (supports split-sheet fallback v
 
 ---
 
-## Known Notes & Tips
 
-- **Previously loaded via Startup Suite?** Remove the old `SECVIZ.lsp` entry from AutoCAD's Startup Suite after switching to the `.bundle` installer so it doesn't double-load.
-- **AutoCAD 2025+ (`.NET 8`):** The `.NET 8` build path (`build-secviztables2025+-dll.bat` and `Install_SECVIZ.bat`) is ready for a live field test on AutoCAD 2025+.
-- **Minor cosmetic items left untouched in locked v1.0.0-alpha:**
-  - `SECVIZ.lsp` line 801 alert text still references the old `Build_SECVIZ_DLL.bat` name (non-blocking).
-  - Standalone `.bat` builders' `echo SUCCESS! Built:` drops `! Built:` under `EnableDelayedExpansion`.
-  - On dual-AutoCAD PCs, the standalone builders pick the last alphabetical AutoCAD folder; use **`Install_SECVIZ.bat`** on dual-AutoCAD machines.
