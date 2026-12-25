@@ -31,7 +31,6 @@ AutoCAD & Excel automation tool that generates 1:1 mm cable tray cross-sections 
 | `build-secviztables2024-dll.bat` | Standalone `.NET 4.8` DLL builder |
 | `build-secviztables2025+-dll.bat` | Standalone `.NET 8` DLL builder |
 
-> Do not commit compiled `SecVizTables.dll`, project `.xlsx`/`.dwg` files, or `__pycache__/` folders to the repository.
 
 ---
 
