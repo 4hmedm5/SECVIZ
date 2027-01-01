@@ -1,12 +1,17 @@
-# SECVIZ — Cable Tray Sections Visualizer
+&lt;p align=&quot;center&quot;&gt;
+  &lt;img src=&quot;secviz-icon.png&quot; width=&quot;110&quot; alt=&quot;SECVIZ Icon&quot; /&gt;
+&lt;/p&gt;
 
-Open-source AutoCAD & Excel tool that turns numbered Excel `Print_Area` ranges into 1:1 mm cable tray cross-sections paired with live-linked Excel `DataLink` tables.
+&lt;h1 align=&quot;center&quot;&gt;SECVIZ — Cable Tray Sections Visualizer&lt;/h1&gt;
 
-**Built by Ahmed Saleh & Gemini** · MIT License
+&lt;p align=&quot;center&quot;&gt;
+  Open-source AutoCAD &amp;amp; Excel tool that turns numbered Excel &lt;code&gt;Print_Area&lt;/code&gt; ranges into 1:1 mm cable tray cross-sections paired with live-linked Excel &lt;code&gt;DataLink&lt;/code&gt; tables.&lt;br/&gt;
+  &lt;strong&gt;Built by Ahmed Saleh &amp;amp; Gemini&lt;/strong&gt; · MIT License
+&lt;/p&gt;
 
 ## Install
 
-Download and run **`SECVIZ_Setup.exe`** from this repository *(or [Releases](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2F4hmedm5%2FSECVIZ%2Freleases%2Flatest))*:
+Download and run **`SECVIZ_Setup.exe`** from this repository:
 
 1. Close AutoCAD and double-click **`SECVIZ_Setup.exe`** *(no admin rights needed)*.
 2. Tick your AutoCAD version (**2024 and Earlier** or **2025+**) and click **Install**.
