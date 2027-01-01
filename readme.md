@@ -1,78 +1,35 @@
-[readme.md](https://github.com/user-attachments/files/36842238/readme.md)
 # SECVIZ — Cable Tray Sections Visualizer
 
-AutoCAD & Excel automation tool that generates 1:1 mm cable tray cross-sections paired with live-linked Excel `DataLink` tables, invisible `XDATA` in-place updates, and a one-click Autodesk `.bundle` installer for **AutoCAD 2024 and earlier** (`.NET 4.8`) and **AutoCAD 2025+** (`.NET 8`).
+Open-source AutoCAD & Excel tool that turns numbered Excel `Print_Area` ranges into 1:1 mm cable tray cross-sections paired with live-linked Excel `DataLink` tables.
 
-> **Status:** `v1.0.0-alpha`
+**Built by Ahmed Saleh & Gemini** · MIT License
 
----
+## Install
 
-## Key Features
+Download and run **`SECVIZ_Setup.exe`** from this repository *(or [Releases](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2F4hmedm5%2FSECVIZ%2Freleases%2Flatest))*:
 
-- **Live Excel `DataLink` Tables:** Embeds live-linked tables (`TargetTableWidth = 51.0`) with rows 1–3 preserved, rows 4+ collapsed, and automatic `INSUNITS` scaling (Inches / mm / cm / m).
-- **Natural `Print_Area` Sorting:** Ignores physical sheet order and sorts naturally (`Print_Area1`, `Print_Area2`, … `Print_Area20`), so `Print_Area1` always lands at the top-left slot.
-- **Cross-Column Alignment & Tallest-Row-Wins Spacing:** Aligns rows cleanly across columns (`row_ys` / `row_tbl_ys`) and shifts rows downward cleanly without overlaps.
-- **`SAMPLE2` Curled-Flange Geometry:** Olive-yellow `RGB(127, 127, 0)` tray profile, embedded orange `HONEY` hatch, exact inside-corner height dimension (`75` / `100`), and dynamic tray height.
-- **Cable & Annotation Rules:** `2R` / `3R` parallel power cables + paired `2C` / `3C` earth cables, `max(d, d)` intra-group spacing, green curly brace (`arrowwxx`), and single leader / `SR. NO.`.
-- **In-Place `XDATA` Updates:** Invisible fingerprints let `VIZSINGLE`, `VIZBATCH`, and `VIZRANGE` replace existing sections accurately—even across split or dragged drawings—with `Auto-locate` and `Manual` fallbacks.
-- **Safety:** Protects `OSMODE` and wraps each run in a single `Ctrl+Z` Undo Mark. Uses unique timestamped DXF filenames to avoid stale overwrites.
+1. Close AutoCAD and double-click **`SECVIZ_Setup.exe`** *(no admin rights needed)*.
+2. Tick your AutoCAD version (**2024 and Earlier** or **2025+**) and click **Install**.
+3. Open AutoCAD and type **`SECVIZ`** *(no `APPLOAD` needed)*.
 
----
-
-## Repository Files
-
-| File | Purpose |
-| --- | --- |
-| `SECVIZ.lsp` | AutoCAD command interface, grid alignment, tallest-row-wins, `XDATA` fingerprints |
-| `cable_tray_visualizer.py` | Excel `Print_Area` parser and 1:1 mm DXF cross-section generator |
-| `SecVizTables.cs` | AutoCAD .NET plugin (`SECVIZ_TABLE_ONE`) for live Excel `DataLink` tables |
-| `Install_SECVIZ.bat` | One-click Autodesk `.bundle` installer (2024-, 2025+, and dual-AutoCAD PCs) |
-| `Uninstall_SECVIZ.bat` | Removes only the installed `.bundle` folder |
-| `build-secviztables2024-dll.bat` | Standalone `.NET 4.8` DLL builder |
-| `build-secviztables2025+-dll.bat` | Standalone `.NET 8` DLL builder |
-
-
----
-
-## Requirements
-
-- **AutoCAD:** 2024 and earlier (`.NET 4.8`) and/or 2025+ (`.NET 8`)
-- **Python 3** available in `PATH` (with required Excel/DXF dependencies)
-- **Windows** (for the `.bat` installer and DLL builders)
-
----
-
-## Installation (Recommended: One-Click `.bundle`)
-
-1. Download or clone all source and script files into the same folder.
-2. **Close AutoCAD.**
-3. Double-click **`Install_SECVIZ.bat`**.
-   - Installs cleanly into `%APPDATA%\Autodesk\ApplicationPlugins\SECVIZ.bundle\` (no admin rights or registry edits required).
-   - **AutoCAD 2024 or earlier only:** builds `Contents\2024\SecVizTables.dll`.
-   - **AutoCAD 2025+ only:** builds `Contents\2025\SecVizTables.dll`.
-   - **Both installed:** builds **both** DLLs and writes `PackageContents.xml` (`SeriesMax="R24.3"` and `SeriesMin="R25.0"`) so AutoCAD loads the right one automatically.
-   - Keeps your original separate source files untouched.
-4. Open AutoCAD and type **`SECVIZ`**.
-
-To uninstall, close AutoCAD and double-click **`Uninstall_SECVIZ.bat`**. It removes only the `.bundle` folder and leaves your source folder intact.
-
-### Manual Standalone DLL Builders (Optional)
-
-If you prefer compiling manually without the `.bundle` installer:
-- **AutoCAD 2024 and earlier:** run **`build-secviztables2024-dll.bat`**
-- **AutoCAD 2025+:** run **`build-secviztables2025+-dll.bat`**
-
----
+**Requirements:** Windows, AutoCAD (2024- or 2025+), Desktop Microsoft Excel, and Python 3 *(Setup checks Python & `openpyxl` automatically; AutoCAD 2025+ requires `.NET 8 SDK`)*.
 
 ## AutoCAD Commands
 
-| Command | Description |
+| Command | Action |
 | --- | --- |
-| `SECVIZ` | Main entry command to generate/update sections |
-| `VIZALL` | Generates or updates all `Print_Area` sections |
-| `VIZSINGLE` | Generates or updates a single section by number |
-| `VIZBATCH` | Generates or updates a custom list of sections (with duplicate guard) |
-| `VIZRANGE` | Generates or updates a numeric range (auto-swap + `All` / `Even` / `Odd`) |
+| `SECVIZ` | Main command — generate or update cable tray sections |
+| `VIZALL` | Generate or update all detected `Print_Area` sections |
+| `VIZSINGLE` | Generate or update a single section by number |
+| `VIZBATCH` | Generate or update a list of sections |
+| `VIZRANGE` | Generate or update a numeric range (`All` / `Even` / `Odd`) |
 
-Default grid prompt: `Sections per column <7>:` (supports split-sheet fallback via `First Print_Area number <1>:` with `INSUNITS`-scaled `5.5` gap).
+Number your Excel print areas starting from **`Print_Area1`, `Print_Area2`, `Print_Area3`, ...** — SECVIZ reads only cells inside those boxes and sorts them naturally regardless of sheet order.
 
+## Source Code (`src/`)
+
+Anyone can inspect, fork, or adapt SECVIZ to their own Excel table format:
+
+- **`src/SECVIZ.lsp`** — AutoCAD commands, grid alignment, tallest-row-wins spacing, `XDATA` in-place updates.
+- **`src/cable_tray_visualizer.py`** — Excel `Print_Area` parser & 1:1 mm DXF geometry generator *(edit this file to adapt SECVIZ to a different Excel table layout)*.
+- **`src/SecVizTables.cs`** — AutoCAD .NET plugin (`SECVIZ_TABLE_ONE`) for live Excel `DataLink` tables.
