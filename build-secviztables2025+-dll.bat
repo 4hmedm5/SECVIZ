@@ -7,8 +7,10 @@ echo   SECVIZ Builder - AutoCAD 2025 and Later (.NET 8)
 echo ============================================================
 echo.
 
-if not exist "%SCRIPT_DIR%SecVizTables.cs" (
-    echo Error: SecVizTables.cs was not found in "%SCRIPT_DIR%".
+set "CS_SRC=%SCRIPT_DIR%SecVizTables.cs"
+if not exist "%CS_SRC%" set "CS_SRC=%SCRIPT_DIR%..\src\SecVizTables.cs"
+if not exist "%CS_SRC%" (
+    echo Error: SecVizTables.cs was not found in "%SCRIPT_DIR%" or "..\src\".
     pause
     exit /b 1
 )
@@ -46,7 +48,7 @@ echo Compiling SecVizTables.dll (.NET 8) using "!ACAD_DIR!"...
 set "TMP_BUILD=%TEMP%\secviz_net8_build"
 if exist "%TMP_BUILD%" rmdir /s /q "%TMP_BUILD%"
 mkdir "%TMP_BUILD%"
-copy /y "%SCRIPT_DIR%SecVizTables.cs" "%TMP_BUILD%\SecVizTables.cs" >nul
+copy /y "%CS_SRC%" "%TMP_BUILD%\SecVizTables.cs" >nul
 
 > "%TMP_BUILD%\SecVizTables.csproj" (
     echo ^<Project Sdk="Microsoft.NET.Sdk"^>

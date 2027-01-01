@@ -7,8 +7,10 @@ echo   SECVIZ Builder - AutoCAD 2024 and Earlier (.NET 4.8)
 echo ============================================================
 echo.
 
-if not exist "%SCRIPT_DIR%SecVizTables.cs" (
-    echo Error: SecVizTables.cs was not found in "%SCRIPT_DIR%".
+set "CS_SRC=%SCRIPT_DIR%SecVizTables.cs"
+if not exist "%CS_SRC%" set "CS_SRC=%SCRIPT_DIR%..\src\SecVizTables.cs"
+if not exist "%CS_SRC%" (
+    echo Error: SecVizTables.cs was not found in "%SCRIPT_DIR%" or "..\src\".
     pause
     exit /b 1
 )
@@ -50,7 +52,7 @@ echo Compiling SecVizTables.dll using "!ACAD_DIR!"...
   /r:System.Xml.dll ^
   /r:System.IO.Compression.dll ^
   /r:System.IO.Compression.FileSystem.dll ^
-  "%SCRIPT_DIR%SecVizTables.cs"
+  "%CS_SRC%"
 
 if errorlevel 1 (
     echo.
