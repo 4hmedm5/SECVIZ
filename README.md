@@ -23,7 +23,7 @@ Download and run **`SECVIZ_Setup.exe`** from this repository:
 
 1. Close AutoCAD and double-click **`SECVIZ_Setup.exe`** *(no admin rights needed)*.
 2. Tick your AutoCAD version (**2024 and Earlier** or **2025+**) and click **Install**.
-3. Open AutoCAD and type **`SECVIZ`** *(no `APPLOAD` needed)*.
+3. Open AutoCAD and type **`SECVIZ`**.
 
 > **Requirements:** Windows · AutoCAD (2024- or 2025+) · Desktop Microsoft Excel · Python 3 *(Setup checks Python & `openpyxl` automatically; AutoCAD 2025+ requires `.NET 8 SDK`)*.
 
