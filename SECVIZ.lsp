@@ -479,11 +479,203 @@
   out
 )
 
+;; --- Isolated Silent Auto-locate Pair-Nudge Helpers (v1.0.1) ---
+(defun _sv_move_list_dxdy (ent_list dx dy / p1 p2 e obj)
+  (if (and ent_list (or (> (abs dx) 1e-4) (> (abs dy) 1e-4)))
+    (progn
+      (setq p1 (vlax-3d-point (list 0.0 0.0 0.0)))
+      (setq p2 (vlax-3d-point (list (float dx) (float dy) 0.0)))
+      (foreach e ent_list
+        (if (and e (entget e))
+          (progn
+            (setq obj (vlax-ename->vla-object e))
+            (vl-catch-all-apply 'vla-Move (list obj p1 p2))
+          )
+        )
+      )
+    )
+  )
+)
+
+(defun _sv_make_zeros (n / out)
+  (setq out nil)
+  (while (> n 0)
+    (setq out (cons 0.0 out))
+    (setq n (1- n))
+  )
+  out
+)
+
+(defun _sv_list_set_max (lst idx val / i out)
+  (setq i 0 out nil)
+  (foreach cur lst
+    (setq out (append out (list (if (and (= i idx) (> val cur)) val cur))))
+    (setq i (1+ i))
+  )
+  out
+)
+
+(defun _sv_collect_xdata_groups (ss / i len e ed xd app_data tag_val sec_key buckets hit
+                                     b ents anum found_tbl col_x tbl_top_y curr_y dy_val
+                                     minx miny maxx maxy obj minp maxp pmin pmax groups all_ok)
+  (setq buckets nil)
+  (if ss
+    (progn
+      (setq i 0 len (sslength ss))
+      (while (< i len)
+        (setq e (ssname ss i))
+        (setq ed (entget e '("SECVIZ")))
+        (setq xd (assoc -3 ed))
+        (if xd
+          (progn
+            (setq app_data (cdr (assoc "SECVIZ" (cdr xd))))
+            (if app_data
+              (progn
+                (setq tag_val (cdr (assoc 1000 app_data)))
+                (if tag_val
+                  (progn
+                    (setq sec_key (strcase (vl-string-trim " 	" tag_val)))
+                    (if (/= sec_key "")
+                      (progn
+                        (setq hit (assoc sec_key buckets))
+                        (if hit
+                          (setq buckets (subst (cons sec_key (cons e (cdr hit))) hit buckets))
+                          (setq buckets (cons (cons sec_key (list e)) buckets))
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+        (setq i (1+ i))
+      )
+    )
+  )
+  (if (not buckets)
+    (cons nil nil)
+    (progn
+      (setq groups nil all_ok T)
+      (foreach b buckets
+        (setq sec_key (car b) ents (cdr b))
+        (setq anum (_sv_extract_num sec_key))
+        (setq found_tbl nil col_x nil tbl_top_y nil curr_y nil)
+        (setq minx 1e99 miny 1e99 maxx -1e99 maxy -1e99)
+        (foreach e ents
+          (setq ed (entget e '("SECVIZ")))
+          (setq obj (vlax-ename->vla-object e))
+          (if (not (vl-catch-all-error-p (vl-catch-all-apply 'vla-GetBoundingBox (list obj 'minp 'maxp))))
+            (progn
+              (setq pmin (vlax-safearray->list minp))
+              (setq pmax (vlax-safearray->list maxp))
+              (if (< (car pmin) minx)  (setq minx (car pmin)))
+              (if (< (cadr pmin) miny) (setq miny (cadr pmin)))
+              (if (> (car pmax) maxx)  (setq maxx (car pmax)))
+              (if (> (cadr pmax) maxy) (setq maxy (cadr pmax)))
+              (if (and (not found_tbl) (= (cdr (assoc 0 ed)) "ACAD_TABLE"))
+                (progn
+                  (setq xd (assoc -3 ed))
+                  (setq app_data (if xd (cdr (assoc "SECVIZ" (cdr xd))) nil))
+                  (setq dy_val (if app_data (cdr (assoc 1040 app_data)) 0.0))
+                  (setq col_x     (* 0.5 (+ (car pmin) (car pmax))))
+                  (setq tbl_top_y (cadr pmax))
+                  (setq curr_y    (+ tbl_top_y (if dy_val dy_val 0.0)))
+                  (setq found_tbl T)
+                )
+              )
+            )
+          )
+        )
+        (if (or (not anum) (<= anum 0) (not found_tbl) (>= minx 1e90))
+          (setq all_ok nil)
+          (setq groups (cons (list sec_key anum col_x curr_y tbl_top_y minx miny maxx maxy ents) groups))
+        )
+      )
+      (if (and all_ok groups)
+        (cons T (vl-sort groups '(lambda (a b) (< (nth 1 a) (nth 1 b)))))
+        (cons nil nil)
+      )
+    )
+  )
+)
+
+(defun _sv_relayout_groups (groups orig_x orig_y per_col / sorted n_items n_cols n_rows
+                                                           col_max_ws row_max_drops k g ci ri
+                                                           grp_w bot_below viz_h_est step_gap drop_y
+                                                           col_xs row_ys cx ry tgt_x tgt_y dx dy
+                                                           g_minx g_maxy n_minx n_maxy n_tbl_top_y placed_abs)
+  (setq sorted (vl-sort groups '(lambda (a b) (< (nth 1 a) (nth 1 b)))))
+  (setq n_items (length sorted))
+  (if (or (not per_col) (< per_col 1)) (setq per_col 7))
+  (if (= n_items 0)
+    0
+    (progn
+      (setq n_cols (1+ (fix (/ (1- n_items) per_col))))
+      (setq n_rows (if (< n_items per_col) n_items per_col))
+      (setq col_max_ws (_sv_make_zeros n_cols))
+      (setq row_max_drops (_sv_make_zeros n_rows))
+      (setq k 0)
+      (foreach g sorted
+        (setq ci (fix (/ k per_col)))
+        (setq ri (rem k per_col))
+        (setq grp_w     (- (nth 7 g) (nth 5 g)))
+        (setq bot_below (- (nth 3 g) (nth 6 g)))
+        (setq viz_h_est (/ (max 0.0 (- (nth 8 g) (nth 4 g))) 1.2))
+        (setq step_gap  (max (* viz_h_est 1.1) (* 0.15 (max 0.0 (- (nth 8 g) (nth 6 g))))))
+        (setq drop_y    (+ bot_below step_gap))
+        (setq col_max_ws    (_sv_list_set_max col_max_ws    ci grp_w))
+        (setq row_max_drops (_sv_list_set_max row_max_drops ri drop_y))
+        (setq k (1+ k))
+      )
+      (setq col_xs nil cx orig_x ci 0)
+      (while (< ci n_cols)
+        (setq col_xs (append col_xs (list cx)))
+        (setq cx (+ cx (* (nth ci col_max_ws) 1.15)))
+        (setq ci (1+ ci))
+      )
+      (setq row_ys nil ry orig_y ri 0)
+      (while (< ri n_rows)
+        (setq row_ys (append row_ys (list ry)))
+        (setq ry (- ry (nth ri row_max_drops)))
+        (setq ri (1+ ri))
+      )
+      (setq g_minx 1e99 g_maxy -1e99 placed_abs nil k 0)
+      (foreach g sorted
+        (setq ci (fix (/ k per_col)))
+        (setq ri (rem k per_col))
+        (setq tgt_x (nth ci col_xs))
+        (setq tgt_y (nth ri row_ys))
+        (setq dx (- tgt_x (nth 2 g)))
+        (setq dy (- tgt_y (nth 3 g)))
+        (_sv_move_list_dxdy (nth 9 g) dx dy)
+        (setq n_minx      (+ (nth 5 g) dx))
+        (setq n_maxy      (+ (nth 8 g) dy))
+        (setq n_tbl_top_y (+ (nth 4 g) dy))
+        (if (< n_minx g_minx) (setq g_minx n_minx))
+        (if (> n_maxy g_maxy) (setq g_maxy n_maxy))
+        (setq placed_abs (append placed_abs (list (list (nth 0 g) tgt_x tgt_y n_tbl_top_y ri))))
+        (setq k (1+ k))
+      )
+      (if (and placed_abs (< g_minx 1e90) (> g_maxy -1e90))
+        (progn
+          (_sv_save_grid_map g_minx g_maxy placed_abs)
+          (vlax-ldata-put "SECVIZ" "PER_COL" per_col)
+        )
+      )
+      n_items
+    )
+  )
+)
+
 (defun _sv_run_main (preset_mode / *error* acad_doc undo_open old_cmd old_os py_script dll_path xlsx_file temp_dir parts_dir manifest_file bounds_file
                     areas_list areas_arg place_mode ref_ss ref_bnd anchor_x anchor_y saved_map fallback_axes fb_cols fb_rows first_num rel_idx unit_code fb_unit_scale xdata_hit all_xd
                     ins_pt items per_col idx row_idx row_ys row_tbl_ys row_next_ys placed_rows req_next_y shift_dy pr_entry tbl_top_y col_x curr_y max_col_w
                     grid_minx grid_maxy placed_abs item dxf_file srange sec_name slot_hit area_num ci ri
-                    prev_last new_last bnd viz_w viz_h gap_y top_mid f b_line b_parts tbl_w tbl_h tbl_bot used_auto)
+                    prev_last new_last bnd viz_w viz_h gap_y top_mid f b_line b_parts tbl_w tbl_h tbl_bot used_auto
+                    do_nudge nudge_res nudge_groups nudge_orig_x nudge_orig_y nudge_per_col has_brand_new items_num_ok
+                    it_check it_nm it_num sec_key_u exist_grp full_bnd new_grp_ents)
   (setq acad_doc (vla-get-ActiveDocument (vlax-get-acad-object)))
   (setq undo_open nil)
   (setq old_cmd (getvar "CMDECHO"))
@@ -564,6 +756,7 @@
   (setq items (_sv_read_manifest manifest_file))
   (setq place_mode "Manual")
   (setq saved_map nil fallback_axes nil fb_cols nil fb_rows nil first_num 1 per_col 7)
+  (setq do_nudge nil nudge_groups nil nudge_orig_x 0.0 nudge_orig_y 0.0 nudge_per_col 7)
   (setq anchor_x 0.0 anchor_y 0.0)
   (setq ins_pt '(0.0 0.0 0.0))
 
@@ -592,26 +785,54 @@
             (princ "\nFound exact XDATA tags for all selected Print_Area(s) (ready for in-place replace).")
             (progn
               (setq saved_map (vlax-ldata-get "SECVIZ" "GRID_MAP"))
-              (if (not saved_map)
+              (setq has_brand_new nil items_num_ok T)
+              (foreach it_check items
+                (setq it_nm (if (>= (length it_check) 5) (nth 4 it_check) (nth 1 it_check)))
+                (setq it_num (_sv_extract_num it_nm))
+                (if (or (not it_num) (<= it_num 0)) (setq items_num_ok nil))
+                (if (and (not (_sv_find_xdata_in_ss ref_ss it_nm))
+                         (not (if saved_map (_sv_find_slot saved_map it_nm) nil)))
+                  (setq has_brand_new T)
+                )
+              )
+              (if (and has_brand_new items_num_ok)
                 (progn
-                  (setq fallback_axes (_sv_ss_table_axes ref_ss))
-                  (setq fb_cols (nth 0 fallback_axes))
-                  (setq fb_rows (nth 1 fallback_axes))
-                  (if (or (not fb_cols) (not fb_rows))
+                  (setq nudge_res (_sv_collect_xdata_groups ref_ss))
+                  (if (car nudge_res)
                     (progn
-                      (princ "\nNo XDATA tags, saved grid map, or existing tables found in selection; switching to Manual placement.")
-                      (setq place_mode "Manual")
-                    )
-                    (progn
-                      (princ "\nNo saved grid map in this DWG; estimating slot positions from selected tables.")
-                      (setq first_num (getint "\nFirst Print_Area number on this sheet <1>: "))
-                      (if (or (not first_num) (< first_num 1)) (setq first_num 1))
-                      (setq per_col (getint "\nSections per column <7>: "))
-                      (if (or (not per_col) (< per_col 1)) (setq per_col 7))
+                      (setq do_nudge T)
+                      (setq nudge_groups (cdr nudge_res))
+                      (setq nudge_orig_x (nth 2 (car nudge_groups)))
+                      (setq nudge_orig_y (nth 3 (car nudge_groups)))
+                      (setq nudge_per_col (vlax-ldata-get "SECVIZ" "PER_COL"))
+                      (if (or (not nudge_per_col) (< nudge_per_col 1)) (setq nudge_per_col 7))
+                      (princ "\nNew Print_Area detected in XDATA grid: inserting in numeric order and nudging existing pairs.")
                     )
                   )
                 )
-                (princ "\nLoaded exact saved grid map from this DWG.")
+              )
+              (if (not do_nudge)
+                (if (not saved_map)
+                  (progn
+                    (setq fallback_axes (_sv_ss_table_axes ref_ss))
+                    (setq fb_cols (nth 0 fallback_axes))
+                    (setq fb_rows (nth 1 fallback_axes))
+                    (if (or (not fb_cols) (not fb_rows))
+                      (progn
+                        (princ "\nNo XDATA tags, saved grid map, or existing tables found in selection; switching to Manual placement.")
+                        (setq place_mode "Manual")
+                      )
+                      (progn
+                        (princ "\nNo saved grid map in this DWG; estimating slot positions from selected tables.")
+                        (setq first_num (getint "\nFirst Print_Area number on this sheet <1>: "))
+                        (if (or (not first_num) (< first_num 1)) (setq first_num 1))
+                        (setq per_col (getint "\nSections per column <7>: "))
+                        (if (or (not per_col) (< per_col 1)) (setq per_col 7))
+                      )
+                    )
+                  )
+                  (princ "\nLoaded exact saved grid map from this DWG.")
+                )
               )
             )
           )
@@ -658,8 +879,22 @@
     (setq used_auto nil)
 
     (if (and areas_list (= place_mode "Auto-locate"))
-      (progn
-        (setq xdata_hit (_sv_find_xdata_in_ss ref_ss sec_name))
+      (if do_nudge
+        (progn
+          (setq sec_key_u (strcase (vl-string-trim " \t" sec_name)))
+          (setq exist_grp (assoc sec_key_u nudge_groups))
+          (if exist_grp
+            (progn
+              (_sv_erase_ents (nth 9 exist_grp))
+              (setq nudge_groups (vl-remove exist_grp nudge_groups))
+            )
+          )
+          (setq col_x nudge_orig_x)
+          (setq curr_y nudge_orig_y)
+          (setq used_auto nil)
+        )
+        (progn
+          (setq xdata_hit (_sv_find_xdata_in_ss ref_ss sec_name))
         (if xdata_hit
           (progn
             (setq col_x     (nth 0 xdata_hit))
@@ -722,6 +957,7 @@
             (setq col_x (car ins_pt))
             (setq curr_y (cadr ins_pt))
           )
+        )
         )
       )
       (progn
@@ -810,6 +1046,24 @@
 
     ;; Stamp invisible XDATA tag on this section's tray & table for future in-place Auto-locate
     (_sv_tag_after prev_last sec_name (- curr_y tbl_top_y))
+    (if do_nudge
+      (progn
+        (setq new_grp_ents (_sv_ents_after prev_last))
+        (setq full_bnd (_sv_ent_bounds_after prev_last))
+        (setq nudge_groups
+          (cons
+            (list
+              (strcase (vl-string-trim " \t" sec_name))
+              (_sv_extract_num sec_name)
+              col_x curr_y tbl_top_y
+              (nth 0 full_bnd) (nth 1 full_bnd) (nth 2 full_bnd) (nth 3 full_bnd)
+              new_grp_ents
+            )
+            nudge_groups
+          )
+        )
+      )
+    )
 
     ;; Track exact placed coordinates when running All mode
     (if (not areas_list)
@@ -862,10 +1116,19 @@
     (setq idx (1+ idx))
   )
 
+  ;; Isolated Silent Pair-Nudge re-layout (ONLY when new Print_Area inserted into XDATA grid)
+  (if (and do_nudge nudge_groups)
+    (progn
+      (_sv_relayout_groups nudge_groups nudge_orig_x nudge_orig_y nudge_per_col)
+      (princ (strcat "\nNudged and aligned " (itoa (length nudge_groups)) " Print_Area(s) into updated grid order."))
+    )
+  )
+
   ;; Persist exact relative grid map inside the DWG after running All
   (if (and (not areas_list) placed_abs (< grid_minx 1e90) (> grid_maxy -1e90))
     (progn
       (_sv_save_grid_map grid_minx grid_maxy placed_abs)
+      (vlax-ldata-put "SECVIZ" "PER_COL" per_col)
       (princ (strcat "\nSaved exact grid map for " (itoa (length placed_abs)) " Print_Area(s) in this DWG (ready for Auto-locate)."))
     )
   )

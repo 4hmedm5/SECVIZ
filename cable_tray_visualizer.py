@@ -36,20 +36,34 @@ class CableItem:
 
 
 def _parse_cable_counts(size_text: str) -> Tuple[int, int]:
-    """Parse parallel power runs (e.g. '2Rx4CX150') and earth cable count (e.g. '2Cx95')."""
+    """Parse parallel power runs (e.g. '2Rx4CX150') and earth run count (e.g. '2Rx1Cx70', '2x1Cx70', or '2Cx95')."""
     if not size_text:
         return (1, 1)
     s = str(size_text).strip()
+
+    # Match each '<runs>Rx<cores>Cx<size>', '<runs>x<cores>Cx<size>', or '<cores>Cx<size>' clause
+    clauses = list(
+        re.finditer(
+            r"(?:(\d+)\s*[Rr](?:\s*[Xx]|\s+)|(\d+)\s*[Xx]\s*)?(\d+)\s*[Cc]\s*[Xx]\s*\d",
+            s,
+        )
+    )
+    if clauses:
+        first = clauses[0]
+        pwr_tok = first.group(1) or first.group(2)
+        n_power = max(1, int(pwr_tok)) if pwr_tok else 1
+
+        if len(clauses) >= 2:
+            last = clauses[-1]
+            ear_tok = last.group(1) or last.group(2) or last.group(3)
+            n_earth = max(1, int(ear_tok)) if ear_tok else 1
+        else:
+            n_earth = 1
+        return (n_power, n_earth)
+
     m_pwr = re.search(r"(\d+)\s*[Rr](?:\b|\s*[Xx])", s)
     n_power = max(1, int(m_pwr.group(1))) if m_pwr else 1
-
-    # Match all '<N>Cx<size>' tokens; when both power and earth are present, the last one is earth count
-    c_tokens = re.findall(r"(\d+)\s*[Cc]\s*[Xx]\s*\d", s)
-    if len(c_tokens) >= 2:
-        n_earth = max(1, int(c_tokens[-1]))
-    else:
-        n_earth = 1
-    return (n_power, n_earth)
+    return (n_power, 1)
 
 
 @dataclass
@@ -69,13 +83,20 @@ def _natural_key(text: str):
 
 
 def _to_float(val) -> Optional[float]:
-    if val is None:
+    if val is None or isinstance(val, bool):
         return None
     if isinstance(val, (int, float)):
         return float(val)
-    s = str(val).strip().replace(",", ".")
-    m = re.search(r"[-+]?\d*\.?\d+", s)
-    return float(m.group(0)) if m else None
+    s = str(val).strip()
+    m = re.search(r"[-+]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?|\.\d+)", s)
+    if not m:
+        return None
+    tok = m.group(0)
+    if re.fullmatch(r"[-+]?\d{1,3}(?:,\d{3})+(?:\.\d+)?", tok):
+        tok = tok.replace(",", "")
+    else:
+        tok = tok.replace(",", ".")
+    return float(tok)
 
 
 def parse_excel_sections(xlsx_path: str) -> List[TraySection]:
